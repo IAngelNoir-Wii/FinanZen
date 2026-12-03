@@ -64,7 +64,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     .filter((t) => t.type === 'egreso')
     .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
 
-  const monthNetFlow = monthIncome - monthExpense;
+  const monthCardCharges = currentMonthTxs
+    .filter((t) => t.type === 'egreso' && t.paymentMethod === 'Tarjeta Crédito')
+    .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+
+  const monthCashExpense = monthExpense - monthCardCharges;
+  const monthLiquidFlow = monthIncome - monthCashExpense;
 
   // Third party loans summary
   const activeLoans = data.loans.filter((l) => !calculateLoanSummary(l).isSettled);
@@ -144,21 +149,28 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all cursor-pointer group"
         >
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Flujo de Caja Mes</span>
+            <span className="text-xs font-semibold uppercase tracking-wider">Flujo Líquido Mes</span>
             <div className="p-2 bg-slate-50 group-hover:bg-slate-100 rounded-lg text-slate-700 transition-colors">
               <DollarSign className="w-4 h-4" />
             </div>
           </div>
           <div
             className={`text-2xl font-bold font-mono tabular-nums ${
-              monthNetFlow >= 0 ? 'text-emerald-600' : 'text-rose-600'
+              monthLiquidFlow >= 0 ? 'text-emerald-600' : 'text-rose-600'
             }`}
           >
-            {formatCurrency(monthNetFlow, data.currency)}
+            {formatCurrency(monthLiquidFlow, data.currency)}
           </div>
-          <div className="text-xs text-slate-500 mt-2 flex items-center justify-between border-t border-slate-100 pt-2">
-            <span>+{formatCurrency(monthIncome, data.currency)} ingresos</span>
-            <span className="text-rose-500">-{formatCurrency(monthExpense, data.currency)}</span>
+          <div className="text-xs text-slate-500 mt-2 border-t border-slate-100 pt-2 space-y-0.5">
+            <div className="flex items-center justify-between">
+              <span>+{formatCurrency(monthIncome, data.currency)} ingresos</span>
+              <span className="text-rose-500">-{formatCurrency(monthCashExpense, data.currency)} efec.</span>
+            </div>
+            {monthCardCharges > 0 && (
+              <div className="text-[11px] text-indigo-600 font-medium">
+                +{formatCurrency(monthCardCharges, data.currency)} cargos con T. Crédito (a deuda)
+              </div>
+            )}
           </div>
         </div>
 

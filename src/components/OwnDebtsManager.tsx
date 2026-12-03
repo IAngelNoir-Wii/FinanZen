@@ -19,10 +19,7 @@ import {
   X,
   ArrowUpRight,
   Calculator,
-  AlertCircle,
-  CheckCircle2,
-  ChevronRight,
-  Info,
+  Edit2,
 } from 'lucide-react';
 
 interface OwnDebtsManagerProps {
@@ -37,6 +34,7 @@ export const OwnDebtsManager: React.FC<OwnDebtsManagerProps> = ({
   const {
     data,
     addOwnDebt,
+    updateOwnDebt,
     deleteOwnDebt,
     addDebtPayment,
     deleteDebtPayment,
@@ -64,6 +62,19 @@ export const OwnDebtsManager: React.FC<OwnDebtsManagerProps> = ({
   const [chargeUpdateDebt, setChargeUpdateDebt] = useState(true);
   const [chargeRegisterMain, setChargeRegisterMain] = useState(true);
   const [chargeRegisterFee, setChargeRegisterFee] = useState(true);
+
+  // Edit / Reconcile Debt Modal State
+  const [isEditDebtModalOpen, setIsEditDebtModalOpen] = useState(false);
+  const [editTargetDebt, setEditTargetDebt] = useState<OwnDebt | null>(null);
+  const [editCreditor, setEditCreditor] = useState('');
+  const [editConcept, setEditConcept] = useState('');
+  const [editCurrentBalance, setEditCurrentBalance] = useState('');
+  const [editMonthlyPayment, setEditMonthlyPayment] = useState('');
+  const [editCutoffDay, setEditCutoffDay] = useState('18');
+  const [editPaymentDay, setEditPaymentDay] = useState('5');
+  const [editRateType, setEditRateType] = useState<RateInputType>('ea');
+  const [editEnteredRate, setEditEnteredRate] = useState('24.5');
+  const [editNotes, setEditNotes] = useState('');
 
   // New Debt Form State
   const [newCreditor, setNewCreditor] = useState('');
@@ -220,6 +231,50 @@ export const OwnDebtsManager: React.FC<OwnDebtsManagerProps> = ({
     setChargeAmount('');
     setChargeDescription('');
     setChargeNotes('');
+  };
+
+  const openEditDebtModal = (debt: OwnDebt) => {
+    setEditTargetDebt(debt);
+    setEditCreditor(debt.creditor);
+    setEditConcept(debt.concept);
+    setEditCurrentBalance(String(debt.currentBalance));
+    setEditMonthlyPayment(String(debt.monthlyPayment));
+    setEditCutoffDay(String(debt.cutoffDay));
+    setEditPaymentDay(String(debt.paymentDay));
+    setEditRateType(debt.rateType);
+    setEditEnteredRate(String(debt.enteredRate));
+    setEditNotes(debt.notes || '');
+    setIsEditDebtModalOpen(true);
+  };
+
+  const handleSaveEditDebt = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTargetDebt) return;
+    const balanceNum = Math.max(0, parseFloat(editCurrentBalance) || 0);
+    const paymentNum = Math.max(0, parseFloat(editMonthlyPayment) || 0);
+    const rateNum = Math.max(0, parseFloat(editEnteredRate) || 0);
+
+    updateOwnDebt({
+      ...editTargetDebt,
+      creditor: editCreditor.trim() || editTargetDebt.creditor,
+      concept: editConcept.trim() || editTargetDebt.concept,
+      currentBalance: balanceNum,
+      monthlyPayment: paymentNum,
+      cutoffDay: Math.min(31, Math.max(1, parseInt(editCutoffDay, 10) || 15)),
+      paymentDay: Math.min(31, Math.max(1, parseInt(editPaymentDay, 10) || 5)),
+      rateType: editRateType,
+      enteredRate: rateNum,
+      status:
+        balanceNum <= 0
+          ? 'liquidado'
+          : editTargetDebt.status === 'liquidado'
+            ? 'al_dia'
+            : editTargetDebt.status,
+      notes: editNotes.trim() || undefined,
+    });
+
+    setIsEditDebtModalOpen(false);
+    setEditTargetDebt(null);
   };
 
   return (
@@ -418,8 +473,17 @@ export const OwnDebtsManager: React.FC<OwnDebtsManagerProps> = ({
 
               <div className="flex items-center gap-1">
                 <button
+                  onClick={() => openEditDebtModal(activeDebt)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                  title="Editar datos o ajustar saldo real"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                  <span>Ajustar Saldo</span>
+                </button>
+
+                <button
                   onClick={() => setShowAmortizationSim(!showAmortizationSim)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
                     showAmortizationSim
                       ? 'bg-indigo-600 text-white'
                       : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
@@ -437,7 +501,7 @@ export const OwnDebtsManager: React.FC<OwnDebtsManagerProps> = ({
                       if (onClearSelectedDebt) onClearSelectedDebt();
                     }
                   }}
-                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                   title="Eliminar registro"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -448,7 +512,7 @@ export const OwnDebtsManager: React.FC<OwnDebtsManagerProps> = ({
                     setActiveDebtId(null);
                     if (onClearSelectedDebt) onClearSelectedDebt();
                   }}
-                  className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+                  className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1281,6 +1345,217 @@ export const OwnDebtsManager: React.FC<OwnDebtsManagerProps> = ({
                   className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
                 >
                   {chargeMode === 'adelanto' ? 'Registrar Adelanto' : 'Registrar Compra'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: EDITAR / AJUSTAR SALDO DE DEUDA ================= */}
+      {isEditDebtModalOpen && editTargetDebt && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
+                  <Edit2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Ajustar Saldo / Editar Deuda
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Concilia el saldo real según tu extracto (intereses de corte, cuota de manejo,
+                    etc.).
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsEditDebtModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditDebt} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Entidad / Banco *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editCreditor}
+                    onChange={(e) => setEditCreditor(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Concepto *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editConcept}
+                    onChange={(e) => setEditConcept(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Saldo Real Actual ({data.currency}) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    step="any"
+                    value={editCurrentBalance}
+                    onChange={(e) => setEditCurrentBalance(e.target.value)}
+                    className="w-full px-3 py-2 border border-indigo-300 bg-indigo-50/40 rounded-lg text-sm font-bold font-mono text-indigo-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Cuota Mensual</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={editMonthlyPayment}
+                    onChange={(e) => setEditMonthlyPayment(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono"
+                  />
+                </div>
+              </div>
+
+              {(() => {
+                const newBal = Math.max(0, parseFloat(editCurrentBalance) || 0);
+                const diff = newBal - editTargetDebt.currentBalance;
+                const nextRates = calculateAllRates(
+                  editRateType,
+                  parseFloat(editEnteredRate) || 0,
+                  newBal
+                );
+                return (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-[11px]">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Saldo registrado antes:</span>
+                      <span className="font-mono font-semibold text-slate-700">
+                        {formatCurrency(editTargetDebt.currentBalance, data.currency)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Diferencia de ajuste:</span>
+                      <span
+                        className={`font-mono font-bold ${
+                          diff > 0
+                            ? 'text-amber-700'
+                            : diff < 0
+                              ? 'text-emerald-700'
+                              : 'text-slate-500'
+                        }`}
+                      >
+                        {diff > 0 ? '+' : ''}
+                        {formatCurrency(diff, data.currency)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between pt-1 border-t border-slate-200">
+                      <span className="text-slate-500">
+                        Nuevo interés mensual ({nextRates.effectiveAnnualRate}% E.A.):
+                      </span>
+                      <span className="font-mono font-bold text-indigo-700">
+                        ~{formatCurrency(nextRates.estimatedMonthlyInterest, data.currency)}/mes
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Tipo Tasa
+                  </label>
+                  <select
+                    value={editRateType}
+                    onChange={(e) => setEditRateType(e.target.value as RateInputType)}
+                    className="w-full px-2 py-1.5 border border-slate-200 rounded-lg bg-white text-xs"
+                  >
+                    <option value="ea">E.A. %</option>
+                    <option value="mv">M.V. %</option>
+                    <option value="namv">NAMV %</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Tasa %
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editEnteredRate}
+                    onChange={(e) => setEditEnteredRate(e.target.value)}
+                    className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Día Corte
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={editCutoffDay}
+                    onChange={(e) => setEditCutoffDay(e.target.value)}
+                    className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Día Pago
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={editPaymentDay}
+                    onChange={(e) => setEditPaymentDay(e.target.value)}
+                    className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Notas (opcional)</label>
+                <input
+                  type="text"
+                  placeholder="Ej: Ajuste por intereses de corte del día 20..."
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditDebtModalOpen(false)}
+                  className="px-4 py-2 border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
+                >
+                  Guardar Saldo Real
                 </button>
               </div>
             </form>

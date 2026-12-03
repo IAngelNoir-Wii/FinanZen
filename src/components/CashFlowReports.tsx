@@ -75,8 +75,13 @@ export const CashFlowReports: React.FC = () => {
       .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
 
     const totalExpenses = regularExpenses + debtPaymentsMade + loansGiven;
+    const creditCardCharges = monthTransactions
+      .filter((t) => t.type === 'egreso' && t.paymentMethod === 'Tarjeta Crédito')
+      .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+    const cashOutflows = totalExpenses - creditCardCharges;
+    const realLiquidCashFlow = totalIncome - cashOutflows;
     const netCashFlow = totalIncome - totalExpenses;
-    const savingsRate = totalIncome > 0 ? Math.round((netCashFlow / totalIncome) * 100) : 0;
+    const savingsRate = totalIncome > 0 ? Math.round((realLiquidCashFlow / totalIncome) * 100) : 0;
 
     // Category breakdown
     const expensesByCategory: Record<string, number> = {};
@@ -102,6 +107,9 @@ export const CashFlowReports: React.FC = () => {
       debtPaymentsMade,
       loansGiven,
       totalExpenses,
+      creditCardCharges,
+      cashOutflows,
+      realLiquidCashFlow,
       netCashFlow,
       savingsRate,
       expensesByCategory,
@@ -222,45 +230,62 @@ export const CashFlowReports: React.FC = () => {
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Egresos Totales</span>
+            <span className="text-xs font-semibold uppercase tracking-wider">Salidas de Efectivo</span>
             <TrendingDown className="w-4 h-4 text-rose-500" />
           </div>
           <div className="text-2xl font-bold font-mono text-rose-600 tabular-nums">
-            -{formatCurrency(monthlyMetrics.totalExpenses, data.currency)}
+            -{formatCurrency(monthlyMetrics.cashOutflows, data.currency)}
           </div>
           <div className="text-xs text-slate-500 mt-2 space-y-0.5 border-t border-slate-100 pt-2">
             <div className="flex justify-between">
-              <span>Gastos del mes:</span>
-              <span className="font-mono">{formatCurrency(monthlyMetrics.regularExpenses, data.currency)}</span>
+              <span>Gastos / préstamos:</span>
+              <span className="font-mono">
+                {formatCurrency(
+                  monthlyMetrics.regularExpenses + monthlyMetrics.loansGiven - monthlyMetrics.creditCardCharges,
+                  data.currency
+                )}
+              </span>
             </div>
             <div className="flex justify-between text-rose-600">
               <span>Pago de deudas:</span>
               <span className="font-mono">-{formatCurrency(monthlyMetrics.debtPaymentsMade, data.currency)}</span>
             </div>
+            {monthlyMetrics.creditCardCharges > 0 && (
+              <div className="flex justify-between text-indigo-600 font-medium">
+                <span>Cargos T. Crédito (a deuda):</span>
+                <span className="font-mono">{formatCurrency(monthlyMetrics.creditCardCharges, data.currency)}</span>
+              </div>
+            )}
           </div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Flujo de Caja Neto</span>
+            <span className="text-xs font-semibold uppercase tracking-wider">Flujo Líquido Neto</span>
             <DollarSign className="w-4 h-4 text-slate-400" />
           </div>
           <div
             className={`text-2xl font-bold font-mono tabular-nums ${
-              monthlyMetrics.netCashFlow >= 0 ? 'text-emerald-700' : 'text-rose-700'
+              monthlyMetrics.realLiquidCashFlow >= 0 ? 'text-emerald-700' : 'text-rose-700'
             }`}
           >
-            {formatCurrency(monthlyMetrics.netCashFlow, data.currency)}
+            {formatCurrency(monthlyMetrics.realLiquidCashFlow, data.currency)}
           </div>
-          <div className="text-xs text-slate-500 mt-2 border-t border-slate-100 pt-2">
-            {monthlyMetrics.netCashFlow >= 0 ? (
+          <div className="text-xs text-slate-500 mt-2 border-t border-slate-100 pt-2 space-y-0.5">
+            {monthlyMetrics.realLiquidCashFlow >= 0 ? (
               <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Superávit mensual
+                <CheckCircle2 className="w-3.5 h-3.5" /> Superávit líquido mensual
               </span>
             ) : (
               <span className="text-rose-600 font-semibold flex items-center gap-1">
-                <AlertTriangle className="w-3.5 h-3.5" /> Déficit en el periodo
+                <AlertTriangle className="w-3.5 h-3.5" /> Déficit líquido del periodo
               </span>
+            )}
+            {monthlyMetrics.creditCardCharges > 0 && (
+              <div className="text-[11px] text-slate-400 flex justify-between">
+                <span>Contable (incl. T. Crédito):</span>
+                <span className="font-mono">{formatCurrency(monthlyMetrics.netCashFlow, data.currency)}</span>
+              </div>
             )}
           </div>
         </div>
@@ -405,14 +430,19 @@ export const CashFlowReports: React.FC = () => {
             </p>
           </div>
           <div className="text-right text-xs">
-            <span className="text-slate-400 block">Saldo Neto del Periodo</span>
+            <span className="text-slate-400 block">Flujo Líquido del Periodo</span>
             <span
               className={`font-mono font-bold text-base tabular-nums ${
-                monthlyMetrics.netCashFlow >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                monthlyMetrics.realLiquidCashFlow >= 0 ? 'text-emerald-600' : 'text-rose-600'
               }`}
             >
-              {formatCurrency(monthlyMetrics.netCashFlow, data.currency)}
+              {formatCurrency(monthlyMetrics.realLiquidCashFlow, data.currency)}
             </span>
+            {monthlyMetrics.creditCardCharges > 0 && (
+              <span className="block text-[11px] text-indigo-600 font-mono">
+                +{formatCurrency(monthlyMetrics.creditCardCharges, data.currency)} a Tarjeta Crédito
+              </span>
+            )}
           </div>
         </div>
 
@@ -448,7 +478,9 @@ export const CashFlowReports: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-3 font-medium text-slate-900">{tx.category}</td>
                     <td className="py-2.5 px-3 text-slate-700">{tx.description}</td>
-                    <td className="py-2.5 px-3 text-slate-500">{tx.paymentMethod}</td>
+                    <td className={`py-2.5 px-3 ${tx.paymentMethod === 'Tarjeta Crédito' ? 'text-indigo-600 font-medium' : 'text-slate-500'}`}>
+                      {tx.paymentMethod}
+                    </td>
                     <td className="py-2.5 px-3 text-right font-mono font-bold tabular-nums">
                       <span
                         className={tx.type === 'ingreso' ? 'text-emerald-600' : 'text-rose-600'}
